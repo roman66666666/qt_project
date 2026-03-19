@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/">
+        <file>resources/haarcascade_frontalface_default.xml</file>
+        <file>resources/style.qss</file>
+    </qresource>
+</RCC>

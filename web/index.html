@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能考场人脸识别系统</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0b0f19; --bg2: #121829; --bg3: #1a2137; --bg4: #222b45;
+  --accent: #3b82f6; --accent2: #2563eb; --accentG: rgba(59,130,246,.25);
+  --green: #10b981; --yellow: #f59e0b; --red: #ef4444; --purple: #8b5cf6;
+  --t1: #f1f5f9; --t2: #94a3b8; --t3: #64748b;
+  --brd: rgba(255,255,255,.06); --brdA: rgba(59,130,246,.25);
+  --r: 10px; --shadow: 0 4px 20px rgba(0,0,0,.3);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Noto Sans SC',sans-serif;background:var(--bg);color:var(--t1);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 20% 10%,rgba(59,130,246,.06),transparent 60%),radial-gradient(ellipse at 80% 90%,rgba(16,185,129,.04),transparent 50%);z-index:0;pointer-events:none}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:3px}
+.hide{display:none!important}
+.fade-in{animation:fadeIn .4s ease-out}
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+
+#toasts{position:fixed;top:16px;right:16px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{padding:10px 16px;border-radius:8px;font-size:13px;background:var(--bg3);border:1px solid var(--brd);box-shadow:var(--shadow);animation:fadeIn .3s;max-width:340px}
+.toast.ok{border-color:rgba(16,185,129,.3);color:#6ee7b7}.toast.err{border-color:rgba(239,68,68,.3);color:#fca5a5}.toast.warn{border-color:rgba(245,158,11,.3);color:#fcd34d}
+
+.btn{padding:8px 16px;border-radius:7px;border:1px solid var(--brd);background:transparent;color:var(--t2);font-size:12px;font-family:inherit;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.btn:hover{background:rgba(255,255,255,.04);color:var(--t1)}.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}.btn.primary:hover{background:var(--accent2)}
+.btn.danger{color:var(--red);border-color:rgba(239,68,68,.2)}.btn.danger:hover{background:rgba(239,68,68,.1)}
+.btn.warn{color:var(--yellow);border-color:rgba(245,158,11,.2)}.btn.warn:hover{background:rgba(245,158,11,.1)}
+.btn.green{background:rgba(16,185,129,.12);color:#6ee7b7;border-color:rgba(16,185,129,.2)}.btn.green:hover{background:rgba(16,185,129,.2)}
+.btn.full{width:100%;justify-content:center;padding:10px}
+.btn:disabled{opacity:.4;pointer-events:none}
+
+.field{margin-bottom:14px}.field label{display:block;font-size:12px;color:var(--t3);margin-bottom:5px;font-weight:500}
+.field input,.field select{width:100%;padding:9px 12px;background:var(--bg2);border:1px solid var(--brd);border-radius:7px;color:var(--t1);font-size:13px;font-family:inherit;outline:none;transition:border .2s}
+.field input:focus,.field select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accentG)}
+.field input::placeholder{color:var(--t3)}
+
+.card{background:var(--bg3);border:1px solid var(--brd);border-radius:var(--r);overflow:hidden}
+.card-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--brd)}.card-head h3{font-size:14px;font-weight:600}
+.card-actions{display:flex;gap:6px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:9px 18px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--t3);background:rgba(0,0,0,.15);border-bottom:1px solid var(--brd)}
+td{padding:10px 18px;font-size:13px;border-bottom:1px solid var(--brd);color:var(--t2)}
+tr:hover td{background:rgba(255,255,255,.015)}
+.tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:500}
+.tag-g{background:rgba(16,185,129,.12);color:#6ee7b7}.tag-y{background:rgba(245,158,11,.12);color:#fcd34d}
+.tag-r{background:rgba(239,68,68,.12);color:#fca5a5}.tag-b{background:rgba(59,130,246,.12);color:#93c5fd}
+.tag-m{background:rgba(100,116,139,.15);color:#94a3b8}
+.empty{text-align:center;padding:40px 20px;color:var(--t3);font-size:13px}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:22px}
+.stat{background:var(--bg3);border:1px solid var(--brd);border-radius:var(--r);padding:18px;transition:all .2s}
+.stat:hover{border-color:var(--brdA);transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.stat .lbl{font-size:11px;color:var(--t3);margin-bottom:6px}.stat .val{font-size:26px;font-weight:700;letter-spacing:-1px}
+
+#loginPage{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+.login-box{width:100%;max-width:400px;background:var(--bg3);border:1px solid var(--brd);border-radius:16px;padding:44px 34px;box-shadow:var(--shadow),0 0 50px rgba(59,130,246,.04);animation:fadeIn .5s}
+.login-box h1{text-align:center;font-size:21px;font-weight:700;margin-bottom:4px}
+.login-box .sub{text-align:center;color:var(--t3);font-size:12px;margin-bottom:28px}
+.login-icon{width:52px;height:52px;margin:0 auto 18px;background:linear-gradient(135deg,var(--accent),var(--purple));border-radius:14px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(59,130,246,.2)}
+.login-tabs{display:flex;margin-bottom:22px;border:1px solid var(--brd);border-radius:8px;overflow:hidden}
+.login-tab{flex:1;padding:9px;text-align:center;font-size:13px;cursor:pointer;background:transparent;color:var(--t3);transition:all .15s;border:none;font-family:inherit}
+.login-tab.active{background:var(--accent);color:#fff}
+.login-err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);border-radius:7px;padding:9px 12px;font-size:12px;color:#fca5a5;margin-bottom:14px}
+.conn-bar{text-align:center;margin-top:18px;font-size:11px;color:var(--t3);display:flex;align-items:center;justify-content:center;gap:6px}
+.conn-dot{width:7px;height:7px;border-radius:50%;background:var(--red)}.conn-dot.on{background:var(--green);box-shadow:0 0 6px rgba(16,185,129,.4)}
+
+#app{display:none;min-height:100vh;position:relative;z-index:1}
+.topbar{position:fixed;top:0;left:0;right:0;height:52px;background:rgba(11,15,25,.88);backdrop-filter:blur(16px);border-bottom:1px solid var(--brd);display:flex;align-items:center;justify-content:space-between;padding:0 20px;z-index:100}
+.topbar .brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.topbar .user{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--t2)}
+.topbar .badge{padding:2px 9px;border-radius:12px;font-size:10px;font-weight:500;background:rgba(59,130,246,.12);color:#93c5fd;border:1px solid rgba(59,130,246,.15)}
+.sidebar{position:fixed;top:52px;left:0;bottom:0;width:200px;background:rgba(18,24,41,.5);backdrop-filter:blur(8px);border-right:1px solid var(--brd);padding:14px 8px;overflow-y:auto;z-index:90}
+.sb-sec{margin-bottom:20px}.sb-title{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:1.5px;color:var(--t3);padding:0 10px;margin-bottom:6px}
+.sb-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:7px;font-size:13px;color:var(--t2);cursor:pointer;transition:all .12s;user-select:none}
+.sb-item:hover{background:rgba(255,255,255,.04);color:var(--t1)}.sb-item.active{background:rgba(59,130,246,.12);color:#93c5fd;font-weight:500}
+.main{margin-left:200px;padding:24px 28px;padding-top:76px;min-height:100vh}
+.page{display:none}.page.active{display:block;animation:fadeIn .3s}
+.page-hd{margin-bottom:20px}.page-hd h2{font-size:19px;font-weight:600;margin-bottom:3px}.page-hd p{font-size:12px;color:var(--t3)}
+
+.seat-grid{display:grid;gap:8px;justify-content:center;padding:20px 0}
+.seat{width:52px;height:52px;border-radius:8px;border:1px solid var(--brd);background:var(--bg2);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;color:var(--t3);cursor:pointer;transition:all .12s}
+.seat:hover:not(.occ){border-color:var(--accent);background:rgba(59,130,246,.04)}
+.seat.occ{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.25);color:#fca5a5;cursor:default;pointer-events:none}
+.seat.sel{background:rgba(16,185,129,.12);border-color:rgba(16,185,129,.3);color:#6ee7b7}
+.seat .sn{font-weight:700;font-size:13px}
+.seat-legend{display:flex;gap:18px;justify-content:center;margin-top:14px;font-size:11px;color:var(--t3)}
+.seat-legend span{display:flex;align-items:center;gap:5px}
+.ldot{width:10px;height:10px;border-radius:3px}.ldot.e{background:var(--bg2);border:1px solid var(--brd)}.ldot.o{background:rgba(239,68,68,.2)}.ldot.s{background:rgba(16,185,129,.25)}
+
+.exam-layout{display:grid;grid-template-columns:1fr 320px;gap:20px}
+.video-box{position:relative;border-radius:10px;overflow:hidden;border:2px solid var(--brd);background:#000;aspect-ratio:4/3}
+.video-box video{width:100%;height:100%;object-fit:cover;display:block}
+.video-box canvas{display:none}
+.video-box .overlay{position:absolute;inset:0;border:3px solid transparent;border-radius:8px;pointer-events:none;transition:border-color .3s}
+.video-box .overlay.ok{border-color:var(--green)}.video-box .overlay.bad{border-color:var(--red)}
+.face-alert{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(239,68,68,.85);color:#fff;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:600;display:none;animation:pulse 1s infinite}
+.exam-info .info-card{background:var(--bg3);border:1px solid var(--brd);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.exam-info .info-card h4{font-size:12px;color:var(--t3);margin-bottom:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.timer-display{font-size:34px;font-weight:900;text-align:center;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.timer-bar{width:100%;height:4px;background:var(--bg);border-radius:2px;margin-top:8px;overflow:hidden}
+.timer-bar .fill{height:100%;background:var(--green);transition:width 1s linear;border-radius:2px}
+.face-preview{width:120px;height:120px;background:var(--bg);border:2px solid var(--brd);border-radius:8px;margin:0 auto;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.face-preview img{width:100%;height:100%;object-fit:cover}
+.face-status-text{text-align:center;font-size:11px;margin-top:6px;font-weight:500}
+.warning-display{text-align:center;font-size:18px;font-weight:700}
+
+.mon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:20px}
+.mon-cell{background:var(--bg3);border:1px solid var(--brd);border-radius:8px;padding:10px;text-align:center}
+.mon-cell .vid{width:100%;aspect-ratio:4/3;background:#222;border-radius:6px;margin-bottom:6px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--t3);border:2px solid var(--green)}
+.mon-cell .vid.warn{border-color:var(--yellow)}.mon-cell .vid.bad{border-color:var(--red)}
+.mon-cell .name{font-size:12px;font-weight:500;margin-bottom:2px}.mon-cell .info{font-size:10px;color:var(--t3)}
+
+.tabs{display:flex;border:1px solid var(--brd);border-radius:8px;overflow:hidden;margin-bottom:18px}
+.tab{flex:1;padding:10px;text-align:center;font-size:13px;cursor:pointer;background:transparent;color:var(--t3);transition:all .12s;border:none;font-family:inherit;font-weight:500}
+.tab:hover{color:var(--t1)}.tab.active{background:rgba(59,130,246,.12);color:#93c5fd}
+.tab-content{display:none}.tab-content.active{display:block;animation:fadeIn .25s}
+.two-col{display:grid;grid-template-columns:2fr 1fr;gap:18px}
+@media(max-width:900px){.two-col{grid-template-columns:1fr}.exam-layout{grid-template-columns:1fr}.sidebar{display:none}.main{margin-left:0}}
+</style>
+</head>
+<body>
+
+<div id="toasts"></div>
+
+<div id="loginPage">
+  <div class="login-box">
+    <div class="login-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+    <h1>智能考场系统</h1>
+    <p class="sub">人脸识别 · 智能监考 · 安全考试</p>
+    <div class="login-tabs">
+      <button class="login-tab active" onclick="switchLoginTab(0)">考生登录</button>
+      <button class="login-tab" onclick="switchLoginTab(1)">监考/管理员</button>
+    </div>
+    <div id="loginErr" class="login-err hide"></div>
+    <div id="loginStudent">
+      <div class="field"><label>学号</label><input id="inStuId" placeholder="请输入学号" autocomplete="off"></div>
+      <button class="btn primary full" onclick="studentLogin()">登 录</button>
+    </div>
+    <div id="loginStaff" class="hide">
+      <div class="field"><label>用户名</label><input id="inUser" placeholder="admin / monitor" autocomplete="off"></div>
+      <div class="field"><label>密码</label><input id="inPass" type="password" placeholder="请输入密码"></div>
+      <button class="btn primary full" onclick="staffLogin()">登 录</button>
+    </div>
+    <div class="conn-bar"><div class="conn-dot" id="connDot"></div><span id="connTxt">正在连接...</span></div>
+    <p style="text-align:center;margin-top:10px;font-size:10px;color:var(--t3)">默认: admin / admin123 &nbsp;|&nbsp; monitor / monitor123</p>
+  </div>
+</div>
+
+<div id="app">
+  <nav class="topbar">
+    <div class="brand">🎓 智能考场人脸识别系统</div>
+    <div class="user"><span id="navUser">-</span><span class="badge" id="navRole">-</span><button class="btn" onclick="logout()">退出</button></div>
+  </nav>
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+
+    <div class="page" id="pg-dashboard">
+      <div class="page-hd"><h2>控制台</h2><p>系统概览</p></div>
+      <div class="stats" id="dashStats"></div>
+      <div class="card"><div class="card-head"><h3>考试列表</h3><button class="btn" onclick="loadDashboard()">↻ 刷新</button></div>
+      <table><thead><tr><th>ID</th><th>名称</th><th>科目</th><th>时长</th><th>座位</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody id="dashExams"><tr><td colspan="7" class="empty">加载中...</td></tr></tbody></table></div>
+    </div>
+
+    <div class="page" id="pg-admin">
+      <div class="page-hd"><h2>管理员控制面板</h2><p>管理考生、考试与数据</p></div>
+      <div class="tabs">
+        <button class="tab active" onclick="adminTab(0,this)">考生管理</button>
+        <button class="tab" onclick="adminTab(1,this)">考试管理</button>
+        <button class="tab" onclick="adminTab(2,this)">警告记录</button>
+        <button class="tab" onclick="adminTab(3,this)">数据导出</button>
+      </div>
+      <div class="tab-content active" id="atab0">
+        <div class="two-col">
+          <div class="card"><div class="card-head"><h3>考生列表</h3><div class="card-actions"><button class="btn danger" onclick="deleteSelectedStudent()">删除选中</button><button class="btn" onclick="loadAdminStudents()">刷新</button></div></div>
+          <table><thead><tr><th>#</th><th>学号</th><th>姓名</th><th>性别</th><th>班级</th><th>人脸</th></tr></thead><tbody id="aStudents"></tbody></table></div>
+          <div>
+            <div class="card" style="padding:18px;margin-bottom:14px"><h3 style="font-size:14px;margin-bottom:14px">添加考生</h3>
+              <div class="field"><label>学号</label><input id="aNewSid" placeholder="学号"></div>
+              <div class="field"><label>姓名</label><input id="aNewName" placeholder="姓名"></div>
+              <div class="field"><label>性别</label><select id="aNewGender"><option>男</option><option>女</option></select></div>
+              <div class="field"><label>班级</label><input id="aNewClass" placeholder="班级"></div>
+              <button class="btn primary full" onclick="adminAddStudent()">添加考生</button>
+            </div>
+            <div class="card" style="padding:18px">
+              <button class="btn full" style="margin-bottom:8px" onclick="document.getElementById('csvFile').click()">📥 批量导入(CSV)</button>
+              <button class="btn warn full" onclick="exportStudentsCSV()">📤 导出到CSV</button>
+              <input type="file" id="csvFile" accept=".csv" style="display:none" onchange="handleCSVImport(event)">
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tab-content" id="atab1">
+        <div class="two-col">
+          <div class="card"><div class="card-head"><h3>考试列表</h3><button class="btn" onclick="loadAdminExams()">刷新</button></div>
+          <table><thead><tr><th>ID</th><th>名称</th><th>科目</th><th>时长</th><th>座位</th><th>开始时间</th><th>状态</th><th>操作</th></tr></thead><tbody id="aExams"></tbody></table></div>
+          <div class="card" style="padding:18px"><h3 style="font-size:14px;margin-bottom:14px">创建考试</h3>
+            <div class="field"><label>考试名称</label><input id="aExName" placeholder="如：期末考试"></div>
+            <div class="field"><label>科目</label><input id="aExSubject" placeholder="如：高等数学"></div>
+            <div class="field"><label>时长(分钟)</label><input id="aExDur" type="number" value="120"></div>
+            <div class="field"><label>行数</label><input id="aExRows" type="number" value="5"></div>
+            <div class="field"><label>列数</label><input id="aExCols" type="number" value="6"></div>
+            <div class="field"><label>开始时间</label><input id="aExTime" type="datetime-local"></div>
+            <button class="btn primary full" onclick="adminCreateExam()">创建考试</button>
+          </div>
+        </div>
+      </div>
+      <div class="tab-content" id="atab2">
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px">
+          <label style="font-size:13px;color:var(--t2)">选择考试:</label>
+          <select id="aWarnExam" class="field" style="width:auto;min-width:200px;margin:0;padding:7px 10px;border-radius:7px;border:1px solid var(--brd);background:var(--bg2);color:var(--t1);font-size:12px" onchange="loadAdminWarnings()"><option value="">请选择</option></select>
+          <button class="btn" onclick="loadAdminWarnings()">刷新</button>
+          <button class="btn warn" onclick="exportWarningsCSV()">📤 导出</button>
+        </div>
+        <div class="card"><table><thead><tr><th>学号</th><th>姓名</th><th>警告类型</th><th>描述</th><th>时间</th></tr></thead>
+        <tbody id="aWarnings"><tr><td colspan="5" class="empty">请选择考试</td></tr></tbody></table></div>
+      </div>
+      <div class="tab-content" id="atab3">
+        <div class="stats">
+          <div class="stat" style="cursor:pointer" onclick="exportStudentsCSV()"><div class="lbl">📤 导出考生信息</div><div class="val" style="font-size:16px;color:var(--accent)">students.csv</div></div>
+          <div class="stat" style="cursor:pointer" onclick="exportExamsCSV()"><div class="lbl">📤 导出考试信息</div><div class="val" style="font-size:16px;color:var(--green)">exams.csv</div></div>
+          <div class="stat" style="cursor:pointer" onclick="exportAllWarnings()"><div class="lbl">📤 导出所有警告</div><div class="val" style="font-size:16px;color:var(--yellow)">warnings.csv</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="pg-monitor">
+      <div class="page-hd" style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div><h2>监考控制台</h2><p>实时监控考试状态</p></div>
+        <div style="font-size:14px;color:var(--t2)" id="monClock"></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="lbl">在线考生</div><div class="val" id="monOnline">0</div></div>
+        <div class="stat"><div class="lbl">警告人次</div><div class="val" id="monWarnN" style="color:var(--yellow)">0</div></div>
+        <div class="stat"><div class="lbl">已注册人脸</div><div class="val" id="monFaceN" style="color:var(--purple)">0</div></div>
+        <div class="stat"><div class="lbl">当前考试</div><div class="val" id="monExN" style="font-size:15px">-</div></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:14px">
+        <select id="monExamSel" style="padding:7px 10px;border-radius:7px;border:1px solid var(--brd);background:var(--bg2);color:var(--t1);font-size:12px;min-width:200px" onchange="loadMonitorData()"><option value="">选择考试</option></select>
+        <button class="btn" onclick="loadMonitorData()">刷新</button>
+        <button class="btn warn" onclick="exportMonReport()">📤 导出报告</button>
+      </div>
+      <div id="monGrid" class="mon-grid"></div>
+      <div class="card"><div class="card-head"><h3>实时警告</h3></div>
+      <table><thead><tr><th>时间</th><th>座位</th><th>学号</th><th>类型</th><th>描述</th></tr></thead>
+      <tbody id="monWarnings"><tr><td colspan="5" class="empty">暂无警告</td></tr></tbody></table></div>
+    </div>
+
+    <div class="page" id="pg-seats">
+      <div class="page-hd"><h2>选择座位</h2><p id="seatStuInfo"></p></div>
+      <div id="seatExamInfo" style="margin-bottom:14px"></div>
+      <div class="card" style="padding:20px">
+        <div id="seatInfo" style="text-align:center;margin-bottom:10px;font-size:13px;color:var(--t2)"></div>
+        <div id="seatGrid" class="seat-grid"></div>
+        <div class="seat-legend"><span><div class="ldot e"></div> 可用</span><span><div class="ldot o"></div> 已占用</span><span><div class="ldot s"></div> 已选</span></div>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:14px">
+          <button class="btn warn" onclick="randomSeat()">🎲 随机分配</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="pg-exam">
+      <div class="exam-layout">
+        <div>
+          <div class="card" style="margin-bottom:14px"><div class="card-head"><h3>实时监控</h3><span id="camStatus" style="font-size:11px;color:var(--t3)">摄像头未启动</span></div>
+            <div class="video-box">
+              <video id="examVideo" autoplay playsinline muted></video>
+              <canvas id="examCanvas"></canvas>
+              <div class="overlay" id="vidOverlay"></div>
+              <div class="face-alert" id="faceAlert">⚠ 未检测到人脸</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn warn" id="btnCap" onclick="captureFace()">📷 采集人脸 (0/10)</button>
+            <button class="btn primary" id="btnStart" onclick="startExamSession()" disabled>▶ 开始考试</button>
+            <button class="btn danger" id="btnSubmit" onclick="submitExam()" disabled>📝 提交试卷</button>
+          </div>
+        </div>
+        <div class="exam-info">
+          <div class="info-card"><h4>考试信息</h4>
+            <p style="font-size:13px;margin-bottom:4px" id="eiSeat">座位号: --</p>
+            <p style="font-size:13px;margin-bottom:4px" id="eiStu">考生: --</p>
+            <p style="font-size:13px" id="eiStatus">状态: 请采集人脸</p>
+          </div>
+          <div class="info-card"><h4>考试时间</h4>
+            <div class="timer-display" id="timerText" style="color:var(--green)">02:00:00</div>
+            <div class="timer-bar"><div class="fill" id="timerFill" style="width:100%"></div></div>
+          </div>
+          <div class="info-card"><h4>人脸状态</h4>
+            <div class="face-preview" id="facePrev"><span style="font-size:11px;color:var(--t3)">未检测</span></div>
+            <div class="face-status-text" id="faceStatusText" style="color:var(--t3)">等待采集</div>
+          </div>
+          <div class="info-card"><h4>警告信息</h4>
+            <div class="warning-display" id="warnDisp" style="color:var(--green)">0 / 3</div>
+            <p style="text-align:center;font-size:11px;color:var(--t3);margin-top:4px">达到3次将终止考试</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="pg-stats">
+      <div class="page-hd"><h2>数据统计</h2><p>系统运行数据概览</p></div>
+      <div class="stats" id="fullStats"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const API='http://localhost:8080';
+let S={user:null,role:null,userType:-1,studentName:''},
+    ES={started:false,finished:false,seatId:-1,examId:-1,examName:'',timer:null,remaining:7200,total:7200,warnings:0,faceOk:false,samples:0,stream:null,faceCheck:null,faceUpdateInt:null,prevFrame:null,noFaceStart:0,noFaceWarned:false,warnCooldown:0,faceImages:[]},
+    selStuRow=-1;
+
+async function api(m,p,b){
+    var o={method:m,headers:{'Content-Type':'application/json'}};
+    if(b)o.body=JSON.stringify(b);
+    try{
+        var r=await fetch(API+p,o);
+        var t=await r.text();
+        var d;
+        try{d=JSON.parse(t)}catch(ex){d=t}
+        if(!r.ok)throw new Error(d.error||d||'HTTP '+r.status);
+        return d;
+    }catch(e){
+        if(e.message==='Failed to fetch')throw new Error('无法连接服务器');
+        throw e;
+    }
+}
+
+function toast(msg,type){
+    type=type||'ok';
+    var c=document.getElementById('toasts'),t=document.createElement('div');
+    t.className='toast '+type;t.textContent=msg;c.appendChild(t);
+    setTimeout(function(){t.style.opacity='0';setTimeout(function(){t.remove()},300)},3500);
+}
+
+var speechQueue=[];
+var isSpeaking=false;
+function speak(text){
+    if(!window.speechSynthesis)return;
+    var u=new SpeechSynthesisUtterance(text);
+    u.lang='zh-CN';
+    u.rate=1.1;
+    u.pitch=1.0;
+    u.volume=1.0;
+    var voices=speechSynthesis.getVoices();
+    for(var i=0;i<voices.length;i++){
+        if(voices[i].lang.indexOf('zh')>=0){u.voice=voices[i];break}
+    }
+    speechQueue.push(u);
+    if(!isSpeaking)processQueue();
+}
+function processQueue(){
+    if(!speechQueue.length){isSpeaking=false;return}
+    isSpeaking=true;
+    var u=speechQueue.shift();
+    u.onend=function(){processQueue()};
+    u.onerror=function(){processQueue()};
+    speechSynthesis.speak(u);
+}
+if(window.speechSynthesis){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=function(){speechSynthesis.getVoices()}}
+
+async function checkConn(){
+    try{await api('GET','/api/statistics');document.getElementById('connDot').classList.add('on');document.getElementById('connTxt').textContent='服务器已连接';return true}
+    catch(e){document.getElementById('connDot').classList.remove('on');document.getElementById('connTxt').textContent='服务器未连接';return false}
+}
+checkConn();setInterval(checkConn,8000);
+
+function switchLoginTab(i){
+    document.querySelectorAll('.login-tab').forEach(function(t,j){t.classList.toggle('active',j===i)});
+    document.getElementById('loginStudent').classList.toggle('hide',i!==0);
+    document.getElementById('loginStaff').classList.toggle('hide',i!==1);
+    document.getElementById('loginErr').classList.add('hide');
+}
+function showErr(m){var e=document.getElementById('loginErr');e.textContent=m;e.classList.remove('hide')}
+
+async function findActiveExam(){
+    var cur=null;
+    try{cur=await api('GET','/api/exams/current')}catch(e){}
+    if(cur&&cur.id&&cur.status===1)return cur;
+    try{
+        var exams=await api('GET','/api/exams');
+        for(var i=0;i<exams.length;i++){
+            if(exams[i].status===1)return exams[i];
+        }
+    }catch(e){}
+    return null;
+}
+
+async function studentLogin(){
+    var sid=document.getElementById('inStuId').value.trim();
+    if(!sid)return showErr('请输入学号');
+    try{
+        var stu;
+        try{stu=await api('GET','/api/students/'+sid)}catch(e){return showErr('学号 '+sid+' 不存在，请联系管理员添加考生信息')}
+        var cur=await findActiveExam();
+        if(!cur){
+            return showErr('当前没有进行中的考试，请等待管理员开启考试');
+        }
+        S.user=sid;
+        S.studentName=stu.name||('考生'+sid);
+        S.role='student';
+        S.userType=0;
+        window._activeExam=cur;
+        enterApp();
+        speak('欢迎'+S.studentName+'，请选择座位');
+    }catch(e){showErr(e.message)}
+}
+
+async function staffLogin(){
+    var u=document.getElementById('inUser').value.trim(),p=document.getElementById('inPass').value;
+    if(!u||!p)return showErr('请输入用户名和密码');
+    try{
+        var r=await api('POST','/api/login',{username:u,password:p});
+        S.user=r.username;S.userType=r.userType;S.role=r.userType===2?'admin':'monitor';
+        enterApp();
+        speak(S.role==='admin'?'管理员登录成功':'监考教师登录成功');
+    }catch(e){showErr(e.message)}
+}
+
+document.getElementById('inStuId').onkeydown=function(e){if(e.key==='Enter')studentLogin()};
+document.getElementById('inPass').onkeydown=function(e){if(e.key==='Enter')staffLogin()};
+
+function enterApp(){
+    document.getElementById('loginPage').classList.add('hide');
+    document.getElementById('app').style.display='block';
+    document.getElementById('navUser').textContent=S.role==='student'?(S.studentName+' ('+S.user+')'):S.user;
+    document.getElementById('navRole').textContent=S.role==='admin'?'管理员':S.role==='monitor'?'监考教师':'学生';
+    buildSidebar();
+    nav(S.role==='student'?'seats':S.role==='admin'?'admin':'monitor');
+}
+
+function logout(){
+    stopExam();
+    S={user:null,role:null,userType:-1,studentName:''};
+    ES.finished=false;
+    window._activeExam=null;
+    document.getElementById('loginPage').classList.remove('hide');
+    document.getElementById('app').style.display='none';
+    document.getElementById('inPass').value='';
+    document.getElementById('inStuId').value='';
+    speak('已退出系统');
+}
+
+var MENUS={
+    admin:[{s:'概览',items:[{id:'dashboard',i:'📊',l:'控制台'},{id:'stats',i:'📈',l:'数据统计'}]},{s:'管理',items:[{id:'admin',i:'⚙️',l:'管理面板'}]},{s:'监控',items:[{id:'monitor',i:'👁',l:'考试监控'}]}],
+    monitor:[{s:'概览',items:[{id:'dashboard',i:'📊',l:'控制台'}]},{s:'监控',items:[{id:'monitor',i:'👁',l:'考试监控'}]}],
+    student:[{s:'考试',items:[{id:'seats',i:'💺',l:'选择座位'},{id:'exam',i:'📝',l:'考试'}]}]
+};
+function buildSidebar(){
+    document.getElementById('sidebar').innerHTML=(MENUS[S.role]||MENUS.student).map(function(s){
+        return '<div class="sb-sec"><div class="sb-title">'+s.s+'</div>'+s.items.map(function(i){
+            return '<div class="sb-item" data-p="'+i.id+'" onclick="nav(\''+i.id+'\')">'+i.i+' '+i.l+'</div>';
+        }).join('')+'</div>';
+    }).join('');
+}
+function nav(id){
+    if(S.role==='student'&&id==='exam'){
+        if(ES.seatId<=0){
+            toast('请先选择座位','warn');
+            speak('请先选择座位');
+            id='seats';
+        }
+    }
+    document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active')});
+    document.querySelectorAll('.sb-item').forEach(function(n){n.classList.remove('active')});
+    var pg=document.getElementById('pg-'+id);
+    if(pg)pg.classList.add('active');
+    var si=document.querySelector('.sb-item[data-p="'+id+'"]');
+    if(si)si.classList.add('active');
+    var handlers={dashboard:loadDashboard,admin:loadAdminAll,monitor:initMonitor,seats:initSeats,stats:loadStats,exam:initExamPage};
+    (handlers[id]||function(){})();
+}
+
+async function loadDashboard(){
+    try{
+        var s=await api('GET','/api/statistics');
+        document.getElementById('dashStats').innerHTML=
+            '<div class="stat"><div class="lbl">学生总数</div><div class="val">'+(s.totalStudents||0)+'</div></div>'+
+            '<div class="stat"><div class="lbl">考试总数</div><div class="val">'+(s.totalExams||0)+'</div></div>'+
+            '<div class="stat"><div class="lbl">进行中</div><div class="val" style="color:var(--green)">'+(s.ongoingExams||0)+'</div></div>'+
+            '<div class="stat"><div class="lbl">已注册人脸</div><div class="val" style="color:var(--purple)">'+(s.faceRegistered||0)+'</div></div>';
+        var exams=await api('GET','/api/exams');
+        var st={0:['待开始','tag-m'],1:['进行中','tag-g'],2:['已结束','tag-y']};
+        document.getElementById('dashExams').innerHTML=exams.length?exams.map(function(e){
+            var tc=st[e.status]||['未知','tag-m'];
+            return '<tr><td>'+e.id+'</td><td style="color:var(--t1);font-weight:500">'+e.name+'</td><td>'+(e.subject||'-')+'</td><td>'+e.duration+'分</td><td>'+(e.seatRows||0)+'×'+(e.seatCols||0)+'</td><td><span class="tag '+tc[1]+'">'+tc[0]+'</span></td><td>'+(e.status===0?'<button class="btn green" onclick="exApi(\'start\','+e.id+')">开始</button>':'')+' '+(e.status===1?'<button class="btn danger" onclick="exApi(\'end\','+e.id+')">结束</button>':'')+'</td></tr>';
+        }).join(''):'<tr><td colspan="7" class="empty">暂无考试</td></tr>';
+    }catch(e){toast(e.message,'err')}
+}
+
+async function exApi(a,id){
+    if(a==='end'&&!confirm('确认结束？'))return;
+    try{await api('POST','/api/exams/'+id+'/'+a);toast(a==='start'?'考试已开始':'考试已结束');speak(a==='start'?'考试已开始':'考试已结束');loadDashboard()}catch(e){toast(e.message,'err')}
+}
+
+function adminTab(i,el){
+    document.querySelectorAll('#pg-admin .tab').forEach(function(t){t.classList.remove('active')});
+    document.querySelectorAll('.tab-content').forEach(function(t){t.classList.remove('active')});
+    el.classList.add('active');
+    document.getElementById('atab'+i).classList.add('active');
+}
+
+async function loadAdminAll(){loadAdminStudents();loadAdminExams();loadExamSels()}
+
+async function loadAdminStudents(){
+    try{
+        var students=await api('GET','/api/students');
+        window._stu=students;
+        document.getElementById('aStudents').innerHTML=students.length?students.map(function(s,i){
+            var hasFace=s.hasFaceData||s.faceRegistered||false;
+            return '<tr onclick="selStuRow='+i+';document.querySelectorAll(\'#aStudents tr\').forEach(function(r){r.style.background=\'\'});this.style.background=\'rgba(59,130,246,.08)\'" style="cursor:pointer"><td>'+(i+1)+'</td><td style="color:var(--t1);font-weight:500">'+s.studentId+'</td><td>'+s.name+'</td><td>'+(s.gender||'-')+'</td><td>'+(s.className||'-')+'</td><td>'+(hasFace?'<span class="tag tag-g">已录入</span>':'<span class="tag tag-m">未录入</span>')+'</td></tr>';
+        }).join(''):'<tr><td colspan="6" class="empty">暂无学生</td></tr>';
+    }catch(e){toast(e.message,'err')}
+}
+
+async function adminAddStudent(){
+    var d={
+        studentId:document.getElementById('aNewSid').value.trim(),
+        name:document.getElementById('aNewName').value.trim(),
+        gender:document.getElementById('aNewGender').value,
+        className:document.getElementById('aNewClass').value.trim()
+    };
+    if(!d.studentId||!d.name)return toast('学号和姓名不能为空','err');
+    try{
+        await api('POST','/api/students',d);
+        toast('添加成功');
+        speak('考生'+d.name+'添加成功');
+        ['aNewSid','aNewName','aNewClass'].forEach(function(id){document.getElementById(id).value=''});
+        loadAdminStudents();
+    }catch(e){toast(e.message,'err')}
+}
+
+async function deleteSelectedStudent(){
+    if(!window._stu||selStuRow<0||selStuRow>=window._stu.length)return toast('请先选择考生','warn');
+    var sid=window._stu[selStuRow].studentId;
+    if(!confirm('确认删除 '+sid+'？'))return;
+    try{await api('DELETE','/api/students/'+sid);toast('已删除');speak('考生已删除');selStuRow=-1;loadAdminStudents()}catch(e){toast(e.message,'err')}
+}
+
+async function handleCSVImport(e){
+    var f=e.target.files[0];if(!f)return;
+    var t=await f.text();
+    var lines=t.split('\n').filter(function(l){return l.trim()});
+    var n=0;
+    for(var i=1;i<lines.length;i++){
+        var c=lines[i].split(',').map(function(s){return s.trim().replace(/^"|"$/g,'')});
+        if(c.length>=2&&c[0]){
+            try{await api('POST','/api/students',{studentId:c[0],name:c[1],gender:c[2]||'',className:c[3]||''});n++}catch(ex){}
+        }
+    }
+    toast('导入完成，成功'+n+'条');
+    speak('批量导入完成，成功'+n+'条');
+    loadAdminStudents();e.target.value='';
+}
+
+function exportStudentsCSV(){
+    if(!window._stu||!window._stu.length)return toast('没有数据','warn');
+    var c='\uFEFF学号,姓名,性别,班级,人脸\n';
+    window._stu.forEach(function(s){
+        c+=s.studentId+','+s.name+','+(s.gender||'')+','+(s.className||'')+','+(s.hasFaceData||s.faceRegistered?'已录入':'未录入')+'\n';
+    });
+    dlCSV(c,'students.csv');
+}
+
+async function exportExamsCSV(){
+    try{
+        var exams=await api('GET','/api/exams');
+        if(!exams.length)return toast('没有数据','warn');
+        var st={0:'未开始',1:'进行中',2:'已结束'};
+        var c='\uFEFF考试ID,名称,科目,时长,行数,列数,总座位,开始时间,状态\n';
+        exams.forEach(function(e){
+            c+=e.id+','+e.name+','+(e.subject||'')+','+e.duration+','+(e.seatRows||0)+','+(e.seatCols||0)+','+(e.totalSeats||(e.seatRows*e.seatCols))+','+(e.startTime||'')+','+(st[e.status]||'未知')+'\n';
+        });
+        dlCSV(c,'exams.csv');
+    }catch(e){toast(e.message,'err')}
+}
+
+async function loadAdminExams(){
+    try{
+        var exams=await api('GET','/api/exams');
+        window._exams=exams;
+        var st={0:'未开始',1:'进行中',2:'已结束'};
+        document.getElementById('aExams').innerHTML=exams.length?exams.map(function(e){
+            return '<tr><td>'+e.id+'</td><td style="color:var(--t1);font-weight:500">'+e.name+'</td><td>'+(e.subject||'-')+'</td><td>'+e.duration+'</td><td>'+(e.totalSeats||(e.seatRows*e.seatCols))+'</td><td>'+(e.startTime||'-')+'</td><td>'+(st[e.status]||'未知')+'</td><td style="white-space:nowrap">'+(e.status===0?'<button class="btn green" onclick="exApi(\'start\','+e.id+');loadAdminExams()">开始</button>':'')+' '+(e.status===1?'<button class="btn danger" onclick="exApi(\'end\','+e.id+');loadAdminExams()">结束</button>':'')+' <button class="btn" onclick="delExam('+e.id+')">删除</button></td></tr>';
+        }).join(''):'<tr><td colspan="8" class="empty">暂无考试</td></tr>';
+    }catch(e){toast(e.message,'err')}
+}
+
+async function adminCreateExam(){
+    var n=document.getElementById('aExName').value.trim(),sb=document.getElementById('aExSubject').value.trim();
+    if(!n||!sb)return toast('名称和科目不能为空','err');
+    try{
+        await api('POST','/api/exams',{
+            name:n,subject:sb,
+            duration:parseInt(document.getElementById('aExDur').value)||120,
+            seatRows:parseInt(document.getElementById('aExRows').value)||5,
+            seatCols:parseInt(document.getElementById('aExCols').value)||6,
+            startTime:document.getElementById('aExTime').value?document.getElementById('aExTime').value.replace('T',' '):''
+        });
+        toast('创建成功');
+        speak('考试'+n+'创建成功');
+        ['aExName','aExSubject'].forEach(function(id){document.getElementById(id).value=''});
+        loadAdminExams();loadExamSels();
+    }catch(e){toast(e.message,'err')}
+}
+
+async function delExam(id){if(!confirm('确认删除？'))return;try{await api('DELETE','/api/exams/'+id);toast('已删除');speak('考试已删除');loadAdminExams();loadExamSels()}catch(e){toast(e.message,'err')}}
+
+async function loadAdminWarnings(){
+    var eid=document.getElementById('aWarnExam').value;
+    if(!eid)return;
+    try{
+        var w=await api('GET','/api/exams/'+eid+'/warnings');
+        window._warn=w;
+        document.getElementById('aWarnings').innerHTML=w.length?w.map(function(r){
+            return '<tr><td style="color:var(--t1)">'+r.studentId+'</td><td>'+(r.studentName||'-')+'</td><td><span class="tag tag-r">'+r.warningType+'</span></td><td>'+(r.description||'-')+'</td><td>'+(r.createdAt||'-')+'</td></tr>';
+        }).join(''):'<tr><td colspan="5" class="empty">暂无记录</td></tr>';
+    }catch(e){toast(e.message,'err')}
+}
+
+function exportWarningsCSV(){
+    if(!window._warn||!window._warn.length)return toast('没有数据','warn');
+    var c='\uFEFF学号,姓名,类型,描述,时间\n';
+    window._warn.forEach(function(w){c+=w.studentId+','+(w.studentName||'')+','+w.warningType+','+(w.description||'')+','+(w.createdAt||'')+'\n'});
+    dlCSV(c,'warnings.csv');
+}
+
+async function exportAllWarnings(){
+    try{
+        var exams=await api('GET','/api/exams');
+        var c='\uFEFF考试,学号,类型,描述,时间\n';
+        for(var i=0;i<exams.length;i++){
+            var e=exams[i];
+            try{var w=await api('GET','/api/exams/'+e.id+'/warnings');w.forEach(function(r){c+=e.name+','+r.studentId+','+r.warningType+','+(r.description||'')+','+(r.createdAt||'')+'\n'})}catch(ex){}
+        }
+        dlCSV(c,'all_warnings.csv');
+    }catch(e){toast(e.message,'err')}
+}
+
+async function loadExamSels(){
+    try{
+        var exams=await api('GET','/api/exams');
+        var h='<option value="">选择考试</option>'+exams.map(function(e){return '<option value="'+e.id+'">'+e.name+' - '+(e.subject||'')+'</option>'}).join('');
+        ['monExamSel','aWarnExam'].forEach(function(id){var el=document.getElementById(id);if(el)el.innerHTML=h});
+        window._allEx=exams;
+    }catch(e){}
+}
+
+var selSeatId=-1;
+
+async function initSeats(){
+    await loadExamSels();
+    document.getElementById('seatStuInfo').textContent='考生: '+S.studentName+' ('+S.user+')';
+    var ex=await findActiveExam();
+    if(ex&&ex.id){
+        window._activeExam=ex;
+        document.getElementById('seatExamInfo').innerHTML=
+            '<div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:8px;padding:12px 16px;font-size:13px">'+
+            '📋 当前考试: <strong style="color:var(--green)">'+ex.name+'</strong> - '+(ex.subject||'')+' | 时长: '+(ex.duration||120)+'分钟</div>';
+        loadSeatGrid(ex);
+    }else{
+        window._activeExam=null;
+        document.getElementById('seatExamInfo').innerHTML=
+            '<div style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:8px;padding:12px 16px;font-size:13px;color:#fca5a5">'+
+            '⚠ 当前没有进行中的考试，请等待管理员开启考试</div>';
+        document.getElementById('seatGrid').innerHTML='';
+    }
+}
+
+async function loadSeatGrid(examObj){
+    var exam=examObj||window._activeExam;
+    if(!exam||!exam.id)return;
+    try{
+        if(!exam.seatRows)exam=await api('GET','/api/exams/'+exam.id);
+        var seats=await api('GET','/api/exams/'+exam.id+'/seats');
+        var occMap={};
+        seats.forEach(function(s){occMap[s.seatId]=s.studentId});
+        var rows=exam.seatRows||5,cols=exam.seatCols||6;
+        selSeatId=-1;
+        var g=document.getElementById('seatGrid');
+        g.style.gridTemplateColumns='repeat('+cols+',52px)';
+        g.innerHTML='';
+        document.getElementById('seatInfo').textContent=exam.name+' - '+(exam.subject||'')+' | '+rows+'×'+cols;
+        var alreadySeated=false;
+        for(var sid in occMap){if(occMap[sid]===S.user){alreadySeated=parseInt(sid);break}}
+        for(var r=0;r<rows;r++){
+            for(var c=0;c<cols;c++){
+                var seatId=r*cols+c+1;
+                var d=document.createElement('div');
+                if(occMap[seatId]){
+                    if(occMap[seatId]===S.user){
+                        d.className='seat sel';
+                        d.innerHTML='<span class="sn">'+seatId+'</span><span>我的</span>';
+                    }else{
+                        d.className='seat occ';
+                        d.innerHTML='<span class="sn">'+seatId+'</span><span>'+(r+1)+'-'+(c+1)+'</span>';
+                    }
+                }else{
+                    d.className='seat';
+                    d.innerHTML='<span class="sn">'+seatId+'</span><span>'+(r+1)+'-'+(c+1)+'</span>';
+                    d.setAttribute('data-sid',seatId);
+                    d.onclick=(function(sid,el){
+                        return function(){
+                            document.querySelectorAll('.seat.sel').forEach(function(s){
+                                if(!s.querySelector('span:last-child')||s.querySelector('span:last-child').textContent!=='我的')
+                                    s.classList.remove('sel');
+                            });
+                            el.classList.add('sel');
+                            selSeatId=sid;
+                            if(confirm('确定选择座位 '+sid+'？'))confirmSeat(sid);
+                            else{el.classList.remove('sel');selSeatId=-1}
+                        };
+                    })(seatId,d);
+                }
+                g.appendChild(d);
+            }
+        }
+        if(alreadySeated){
+            document.getElementById('seatInfo').textContent+=(' | 您已选择座位: '+alreadySeated);
+        }
+        window._curExam=exam;
+    }catch(e){toast(e.message,'err')}
+}
+
+async function confirmSeat(sid){
+    var exam=window._activeExam||window._curExam;
+    if(!exam||!exam.id||sid<=0)return;
+    if(exam.status!==1){
+        toast('考试尚未开始，无法选座','err');
+        return;
+    }
+    try{
+        await api('POST','/api/exams/'+exam.id+'/seats',{studentId:S.user,seatId:sid});
+        toast('座位 '+sid+' 选择成功！');
+        speak('座位'+sid+'号选择成功，请进入考试页面');
+        ES.seatId=sid;
+        ES.examId=exam.id;
+        ES.examName=exam.name;
+        ES.total=ES.remaining=(exam.duration||120)*60;
+        ES.finished=false;
+        nav('exam');
+    }catch(e){toast(e.message,'err')}
+}
+
+async function randomSeat(){
+    var exam=window._activeExam||window._curExam;
+    if(!exam||!exam.id)return toast('没有进行中的考试','warn');
+    if(exam.status!==1){
+        toast('考试尚未开始，无法选座','err');
+        return;
+    }
+    try{
+        if(!exam.seatRows)exam=await api('GET','/api/exams/'+exam.id);
+        var seats=await api('GET','/api/exams/'+exam.id+'/seats');
+        var occ=new Set(seats.map(function(s){return s.seatId}));
+        var total=(exam.seatRows||5)*(exam.seatCols||6);
+        var avail=[];
+        for(var i=1;i<=total;i++)if(!occ.has(i))avail.push(i);
+        if(!avail.length)return toast('没有可用座位','err');
+        var sid=avail[Math.floor(Math.random()*avail.length)];
+        await api('POST','/api/exams/'+exam.id+'/seats',{studentId:S.user,seatId:sid});
+        toast('随机分配座位: '+sid);
+        speak('随机分配座位'+sid+'号');
+        ES.seatId=sid;
+        ES.examId=exam.id;
+        ES.examName=exam.name;
+        ES.total=ES.remaining=(exam.duration||120)*60;
+        ES.finished=false;
+        window._curExam=exam;
+        nav('exam');
+    }catch(e){toast(e.message,'err')}
+}
+
+function initExamPage(){
+    if(ES.finished){
+        document.getElementById('eiStatus').textContent='状态: 考试已结束';
+        document.getElementById('eiStatus').style.color='var(--t3)';
+        document.getElementById('btnCap').disabled=true;
+        document.getElementById('btnStart').disabled=true;
+        document.getElementById('btnSubmit').disabled=true;
+        document.getElementById('camStatus').textContent='考试已结束';
+        document.getElementById('camStatus').style.color='var(--t3)';
+        return;
+    }
+    if(ES.started){
+        return;
+    }
+    document.getElementById('eiSeat').textContent='座位号: '+(ES.seatId>0?ES.seatId:'--');
+    document.getElementById('eiStu').textContent='考生: '+S.studentName+' ('+S.user+')';
+    document.getElementById('eiStatus').textContent='状态: 请采集人脸';
+    document.getElementById('eiStatus').style.color='var(--yellow)';
+    ES.warnings=0;
+    ES.faceOk=false;
+    ES.samples=0;
+    ES.prevFrame=null;
+    ES.noFaceStart=0;
+    ES.noFaceWarned=false;
+    ES.warnCooldown=0;
+    ES.faceImages=[];
+    document.getElementById('btnCap').disabled=false;
+    document.getElementById('btnCap').textContent='📷 采集人脸 (0/10)';
+    document.getElementById('btnStart').disabled=true;
+    document.getElementById('btnSubmit').disabled=true;
+    document.getElementById('warnDisp').textContent='0 / 3';
+    document.getElementById('warnDisp').style.color='var(--green)';
+    document.getElementById('faceAlert').style.display='none';
+    document.getElementById('facePrev').innerHTML='<span style="font-size:11px;color:var(--t3)">未检测</span>';
+    document.getElementById('facePrev').style.borderColor='var(--brd)';
+    document.getElementById('faceStatusText').textContent='等待采集';
+    document.getElementById('faceStatusText').style.color='var(--t3)';
+    document.getElementById('vidOverlay').className='overlay';
+    updateTimer();
+    startCam();
+    speak('请点击采集人脸按钮，完成人脸录入');
+}
+
+async function startCam(){
+    try{
+        var s=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'}});
+        document.getElementById('examVideo').srcObject=s;
+        ES.stream=s;
+        document.getElementById('camStatus').textContent='摄像头已启动';
+        document.getElementById('camStatus').style.color='var(--green)';
+    }catch(e){
+        document.getElementById('camStatus').textContent='无法打开摄像头: '+e.message;
+        document.getElementById('camStatus').style.color='var(--red)';
+        speak('无法打开摄像头，请检查权限');
+    }
+}
+function stopCam(){
+    if(ES.stream){ES.stream.getTracks().forEach(function(t){t.stop()});ES.stream=null}
+}
+
+function getVideoCanvas(){
+    var v=document.getElementById('examVideo');
+    var c=document.getElementById('examCanvas');
+    if(!v||!v.srcObject||v.videoWidth===0)return null;
+    c.width=v.videoWidth||320;
+    c.height=v.videoHeight||240;
+    var ctx=c.getContext('2d');
+    ctx.drawImage(v,0,0,c.width,c.height);
+    return{canvas:c,ctx:ctx,video:v};
+}
+
+function analyzeFacePresence(){
+    var data=getVideoCanvas();
+    if(!data)return false;
+    var ctx=data.ctx;
+    var w=data.canvas.width;
+    var h=data.canvas.height;
+    var cx=Math.floor(w*0.25),cy=Math.floor(h*0.1);
+    var cw=Math.floor(w*0.5),ch=Math.floor(h*0.8);
+    var imgData=ctx.getImageData(cx,cy,cw,ch);
+    var pixels=imgData.data;
+    var totalPixels=cw*ch;
+    var skinPixels=0;
+    var brightness=0;
+    for(var i=0;i<pixels.length;i+=4){
+        var r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+        brightness+=(r+g+b)/3;
+        if(r>80&&g>50&&b>30&&r>g&&r>b&&(r-g)>15&&Math.abs(r-b)>15&&r<250&&g<220){
+            skinPixels++;
+        }
+    }
+    brightness/=totalPixels;
+    var skinRatio=skinPixels/totalPixels;
+    var hasFace=skinRatio>0.08&&brightness>30&&brightness<240;
+    var currentFrame=ctx.getImageData(0,0,w,h);
+    if(ES.prevFrame){
+        var diff=0;
+        var prevData=ES.prevFrame.data;
+        var curData=currentFrame.data;
+        var sampleStep=40;
+        var sampleCount=0;
+        for(var j=0;j<curData.length;j+=sampleStep*4){
+            diff+=Math.abs(curData[j]-prevData[j]);
+            sampleCount++;
+        }
+        var avgDiff=diff/sampleCount;
+        if(avgDiff<1.5&&brightness<30){
+            hasFace=false;
+        }
+    }
+    ES.prevFrame=currentFrame;
+    return hasFace;
+}
+
+function updateFacePreview(){
+    var data=getVideoCanvas();
+    if(!data)return;
+    var c=data.canvas;
+    var w=c.width,h=c.height;
+    var faceCanvas=document.createElement('canvas');
+    var fx=Math.floor(w*0.25),fy=Math.floor(h*0.05);
+    var fw=Math.floor(w*0.5),fh=Math.floor(h*0.7);
+    faceCanvas.width=fw;faceCanvas.height=fh;
+    faceCanvas.getContext('2d').drawImage(c,fx,fy,fw,fh,0,0,fw,fh);
+    var prev=document.getElementById('facePrev');
+    prev.innerHTML='';
+    var img=document.createElement('img');
+    img.src=faceCanvas.toDataURL('image/jpeg',0.6);
+    prev.appendChild(img);
+}
+
+function captureFace(){
+    if(ES.finished){
+        toast('考试已结束，无法采集','err');
+        return;
+    }
+    if(ES.samples>=10)return;
+    var data=getVideoCanvas();
+    if(!data)return toast('摄像头未启动','err');
+    if(!analyzeFacePresence()){
+        toast('未检测到人脸，请正对摄像头','warn');
+        speak('未检测到人脸，请正对摄像头');
+        return;
+    }
+    var c=data.canvas;
+    var w=c.width,h=c.height;
+    var faceCanvas=document.createElement('canvas');
+    var fx=Math.floor(w*0.2),fy=Math.floor(h*0.05);
+    var fw=Math.floor(w*0.6),fh=Math.floor(h*0.75);
+    faceCanvas.width=fw;faceCanvas.height=fh;
+    faceCanvas.getContext('2d').drawImage(c,fx,fy,fw,fh,0,0,fw,fh);
+    var imgData=faceCanvas.toDataURL('image/jpeg',0.8);
+    ES.faceImages.push(imgData);
+    var prev=document.getElementById('facePrev');
+    prev.innerHTML='';
+    var img=document.createElement('img');
+    img.src=imgData;
+    prev.appendChild(img);
+    prev.style.borderColor='var(--green)';
+    document.getElementById('faceStatusText').textContent='采集中 '+ES.samples+'/10';
+    document.getElementById('faceStatusText').style.color='var(--yellow)';
+    document.getElementById('vidOverlay').className='overlay ok';
+    setTimeout(function(){document.getElementById('vidOverlay').className='overlay'},800);
+    ES.samples++;
+    if(ES.samples===5)speak('已采集五张，还需五张');
+    document.getElementById('btnCap').textContent='📷 采集人脸 ('+ES.samples+'/10)';
+    document.getElementById('eiStatus').textContent='状态: 采集中 '+ES.samples+'/10';
+    if(ES.samples>=10){
+        ES.faceOk=true;
+        document.getElementById('btnCap').disabled=true;
+        document.getElementById('btnStart').disabled=false;
+        document.getElementById('eiStatus').textContent='状态: 人脸采集完成，可开始考试';
+        document.getElementById('eiStatus').style.color='var(--green)';
+        document.getElementById('faceStatusText').textContent='采集完成 ✓';
+        document.getElementById('faceStatusText').style.color='var(--green)';
+        toast('人脸采集完成！请点击开始考试');
+        speak('人脸采集完成，请点击开始考试');
+        reportFaceRegistered();
+    }
+}
+
+async function reportFaceRegistered(){
+    try{
+        await api('POST','/api/students/'+S.user+'/face',{faceData:'registered',samples:ES.samples});
+    }catch(e){
+        try{
+            await api('PUT','/api/students/'+S.user,{hasFaceData:true,faceRegistered:true});
+        }catch(e2){}
+    }
+}
+
+function startExamSession(){
+    if(ES.finished){
+        toast('考试已结束，无法重新开始','err');
+        return;
+    }
+    if(!ES.faceOk)return toast('请先完成人脸采集','warn');
+    if(!confirm('确定开始考试？开始后将进行人脸实时监控。'))return;
+    ES.started=true;
+    ES.noFaceStart=0;
+    ES.noFaceWarned=false;
+    ES.warnCooldown=0;
+    document.getElementById('btnStart').disabled=true;
+    document.getElementById('btnSubmit').disabled=false;
+    document.getElementById('btnCap').disabled=true;
+    document.getElementById('eiStatus').textContent='状态: 考试进行中';
+    document.getElementById('eiStatus').style.color='var(--green)';
+    ES.timer=setInterval(examTick,1000);
+    ES.faceCheck=setInterval(checkFaceDuringExam,2000);
+    ES.faceUpdateInt=setInterval(updateFacePreview,3000);
+    toast('考试开始！请保持人脸在摄像头范围内');
+    speak('考试开始，请保持人脸在摄像头范围内');
+}
+
+function examTick(){
+    ES.remaining--;
+    if(ES.remaining<=0){
+        clearInterval(ES.timer);
+        toast('时间到，自动提交','warn');
+        speak('考试时间到，自动提交试卷');
+        submitExam(true);
+        return;
+    }
+    updateTimer();
+    if(ES.remaining===600){toast('还剩10分钟','warn');speak('注意，考试还剩十分钟');}
+    if(ES.remaining===300){toast('还剩5分钟','warn');speak('注意，考试还剩五分钟');}
+}
+
+function updateTimer(){
+    var h=Math.floor(ES.remaining/3600),m=Math.floor((ES.remaining%3600)/60),s=ES.remaining%60;
+    var el=document.getElementById('timerText');
+    el.textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+    var pct=ES.total>0?(ES.remaining/ES.total*100):0;
+    document.getElementById('timerFill').style.width=pct+'%';
+    if(ES.remaining<600){el.style.color='var(--red)';document.getElementById('timerFill').style.background='var(--red)'}
+    else if(ES.remaining<1800){el.style.color='var(--yellow)';document.getElementById('timerFill').style.background='var(--yellow)'}
+    else{el.style.color='var(--green)';document.getElementById('timerFill').style.background='var(--green)'}
+}
+
+function checkFaceDuringExam(){
+    if(!ES.started)return;
+    var v=document.getElementById('examVideo');
+    if(!v||!v.srcObject||v.paused||v.videoWidth===0){
+        handleNoFace();
+        return;
+    }
+    var detected=analyzeFacePresence();
+    if(detected){
+        ES.noFaceStart=0;
+        ES.noFaceWarned=false;
+        document.getElementById('faceAlert').style.display='none';
+        document.getElementById('facePrev').style.borderColor='var(--green)';
+        document.getElementById('faceStatusText').textContent='人脸正常 ✓';
+        document.getElementById('faceStatusText').style.color='var(--green)';
+        document.getElementById('vidOverlay').className='overlay ok';
+    }else{
+        handleNoFace();
+    }
+}
+
+function handleNoFace(){
+    var now=Date.now();
+    document.getElementById('faceAlert').style.display='block';
+    document.getElementById('facePrev').style.borderColor='var(--red)';
+    document.getElementById('faceStatusText').textContent='⚠ 未检测到人脸';
+    document.getElementById('faceStatusText').style.color='var(--red)';
+    document.getElementById('vidOverlay').className='overlay bad';
+    if(ES.noFaceStart===0){
+        ES.noFaceStart=now;
+        ES.noFaceWarned=false;
+    }
+    var elapsed=now-ES.noFaceStart;
+    if(elapsed>=3000&&!ES.noFaceWarned&&(now-ES.warnCooldown)>=5000){
+        ES.noFaceWarned=true;
+        ES.warnCooldown=now;
+        addWarn('离席警告','未检测到人脸，请保持正对摄像头');
+    }
+    if(elapsed>=8000&&ES.noFaceWarned&&(now-ES.warnCooldown)>=5000){
+        ES.warnCooldown=now;
+        addWarn('离席警告','持续未检测到人脸');
+        ES.noFaceStart=now;
+        ES.noFaceWarned=false;
+    }
+}
+
+async function addWarn(type,desc){
+    if(ES.warnings>=3)return;
+    ES.warnings++;
+    document.getElementById('warnDisp').textContent=ES.warnings+' / 3';
+    document.getElementById('warnDisp').style.color=ES.warnings>=2?'var(--red)':'var(--yellow)';
+    document.getElementById('vidOverlay').className='overlay bad';
+    setTimeout(function(){
+        if(ES.started&&document.getElementById('vidOverlay').className==='overlay bad'){
+            document.getElementById('vidOverlay').className='overlay';
+        }
+    },3000);
+    toast('⚠️ 警告('+ES.warnings+'/3): '+desc,'warn');
+    speak('警告，第'+ES.warnings+'次，'+desc);
+    try{
+        await api('POST','/api/warnings',{studentId:S.user,examId:ES.examId,warningType:type,description:desc});
+    }catch(e){}
+    if(ES.warnings>=3){
+        toast('警告已达上限，考试终止！','err');
+        speak('警告已达上限，考试终止');
+        setTimeout(function(){submitExam(true)},1000);
+    }
+}
+
+function submitExam(force){
+    if(!force&&!confirm('确定提交试卷？提交后无法修改。'))return;
+    stopExam();
+    ES.finished=true;
+    document.getElementById('eiStatus').textContent='状态: 考试已结束';
+    document.getElementById('eiStatus').style.color='var(--t3)';
+    document.getElementById('btnCap').disabled=true;
+    document.getElementById('btnStart').disabled=true;
+    document.getElementById('btnSubmit').disabled=true;
+    toast('试卷已提交，感谢您的参与');
+    speak('试卷已提交，感谢您的参与');
+}
+
+function stopExam(){
+    ES.started=false;
+    if(ES.timer){clearInterval(ES.timer);ES.timer=null}
+    if(ES.faceCheck){clearInterval(ES.faceCheck);ES.faceCheck=null}
+    if(ES.faceUpdateInt){clearInterval(ES.faceUpdateInt);ES.faceUpdateInt=null}
+    document.getElementById('faceAlert').style.display='none';
+    stopCam();
+}
+
+var monInt;
+async function initMonitor(){
+    await loadExamSels();
+    var activeEx=await findActiveExam();
+    if(activeEx&&activeEx.id){
+        document.getElementById('monExamSel').value=activeEx.id;
+        document.getElementById('monExN').textContent=activeEx.name;
+    }
+    loadMonitorData();
+    if(monInt)clearInterval(monInt);
+    monInt=setInterval(function(){
+        document.getElementById('monClock').textContent=new Date().toLocaleString('zh-CN');
+        if(document.getElementById('monExamSel').value)loadMonitorData();
+    },3000);
+    document.getElementById('monClock').textContent=new Date().toLocaleString('zh-CN');
+}
+
+async function loadMonitorData(){
+    var eid=document.getElementById('monExamSel').value;
+    if(!eid)return;
+    try{
+        var exam=await api('GET','/api/exams/'+eid);
+        document.getElementById('monExN').textContent=exam.name;
+        var seats=await api('GET','/api/exams/'+eid+'/seats');
+        document.getElementById('monOnline').textContent=seats.length;
+        var warnings=await api('GET','/api/exams/'+eid+'/warnings');
+        document.getElementById('monWarnN').textContent=warnings.length;
+        try{
+            var stats=await api('GET','/api/statistics');
+            document.getElementById('monFaceN').textContent=stats.faceRegistered||0;
+        }catch(e){
+            document.getElementById('monFaceN').textContent='0';
+        }
+        var wm={};
+        warnings.forEach(function(w){wm[w.studentId]=(wm[w.studentId]||0)+1});
+        var seatMap={};
+        seats.forEach(function(s){seatMap[s.studentId]=s.seatId});
+        document.getElementById('monGrid').innerHTML=seats.length?seats.map(function(s){
+            var wc=wm[s.studentId]||0;
+            return '<div class="mon-cell"><div class="vid '+(wc>=3?'bad':wc>=1?'warn':'')+'">座位 '+s.seatId+'</div><div class="name">'+s.studentId+'</div><div class="info">警告: '+wc+'</div><button class="btn danger" style="margin-top:4px;font-size:10px;padding:3px 8px" onclick="kickStu(\''+s.studentId+'\','+eid+')">强制离场</button></div>';
+        }).join(''):'<div class="empty" style="grid-column:1/-1">暂无在线考生</div>';
+        document.getElementById('monWarnings').innerHTML=warnings.length?warnings.map(function(w){
+            return '<tr><td>'+(w.createdAt||'-')+'</td><td>'+(seatMap[w.studentId]||'-')+'</td><td style="color:var(--t1)">'+w.studentId+'</td><td><span class="tag tag-r">'+w.warningType+'</span></td><td>'+(w.description||'-')+'</td></tr>';
+        }).join(''):'<tr><td colspan="5" class="empty">暂无警告</td></tr>';
+    }catch(e){toast(e.message,'err')}
+}
+
+async function kickStu(sid,eid){
+    if(!confirm('确定强制考生 '+sid+' 离场？'))return;
+    try{
+        await api('POST','/api/warnings',{studentId:sid,examId:eid,warningType:'强制离场',description:'监考端强制离场'});
+        toast(sid+' 已被强制离场');
+        speak('考生'+sid+'已被强制离场');
+        loadMonitorData();
+    }catch(e){toast(e.message,'err')}
+}
+
+async function exportMonReport(){
+    var eid=document.getElementById('monExamSel').value;
+    if(!eid)return toast('请选择考试','warn');
+    try{
+        var exam=await api('GET','/api/exams/'+eid);
+        var seats=await api('GET','/api/exams/'+eid+'/seats');
+        var w=await api('GET','/api/exams/'+eid+'/warnings');
+        var c='\uFEFF考试监考报告\n名称:,'+exam.name+'\n科目:,'+(exam.subject||'')+'\n导出时间:,'+new Date().toLocaleString('zh-CN')+'\n\n一、考生出勤\n学号,座位\n';
+        seats.forEach(function(s){c+=s.studentId+','+s.seatId+'\n'});
+        c+='\n二、警告记录\n学号,类型,时间,描述\n';
+        w.forEach(function(r){c+=r.studentId+','+r.warningType+','+(r.createdAt||'')+','+(r.description||'')+'\n'});
+        c+='\n三、统计\n出勤人数:,'+seats.length+'\n警告次数:,'+w.length+'\n';
+        dlCSV(c,'report_'+exam.name+'.csv');
+    }catch(e){toast(e.message,'err')}
+}
+
+async function loadStats(){
+    try{
+        var s=await api('GET','/api/statistics');
+        document.getElementById('fullStats').innerHTML=
+            '<div class="stat"><div class="lbl">学生总数</div><div class="val">'+(s.totalStudents||0)+'</div></div>'+
+            '<div class="stat"><div class="lbl">考试总数</div><div class="val">'+(s.totalExams||0)+'</div></div>'+
+            '<div class="stat"><div class="lbl">进行中</div><div class="val" style="color:var(--green)">'+(s.ongoingExams||0)+'</div></div>'+
+            '<div class="stat"><div class="lbl">已注册人脸</div><div class="val" style="color:var(--purple)">'+(s.faceRegistered||0)+'</div></div>'+
+            '<div class="stat"><div class="lbl">系统状态</div><div class="val" style="font-size:16px;color:var(--green)">运行正常</div></div>';
+    }catch(e){toast(e.message,'err')}
+}
+
+function dlCSV(content,name){
+    var b=new Blob([content],{type:'text/csv;charset=utf-8'});
+    var u=URL.createObjectURL(b);
+    var a=document.createElement('a');
+    a.href=u;a.download=name;a.click();
+    URL.revokeObjectURL(u);
+    toast('已下载 '+name);
+}
+
+document.getElementById('aExTime').value=new Date().toISOString().slice(0,16);
+</script>
+</body>
+</html>
